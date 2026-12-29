@@ -10,25 +10,36 @@ const CONFIG = Object.freeze({
   maxFrameDelta: 0.1,
   maxDevicePixelRatio: 2,
   loadingDuration: 1.4,
+  title: 'OBSIDIAN',
+  subtitle: 'BIMETALLIC • INDUSTRIAL EDITION',
+  developer: 'sasivarnan',
   colors: Object.freeze({
-    background: '#111620',
-    backgroundAccent: '#182130',
-    frameBorder: '#2a364b',
-    grid: 'rgba(148, 163, 184, 0.055)',
-    panelBg: 'rgba(19, 26, 38, 0.94)',
-    panelBorder: '#334155',
-    overlay: 'rgba(7, 10, 16, 0.72)',
-    textPrimary: '#e2e8f0',
-    textSecondary: '#94a3b8',
-    textMuted: '#64748b',
-    accent: '#38bdf8',
-    accentHover: '#7dd3fc',
-    accentSoft: 'rgba(56, 189, 248, 0.16)',
-    buttonBg: '#1b2434',
-    buttonBgHover: '#243147',
-    buttonBgPressed: '#161e2c',
-    buttonBorder: '#334155',
-    buttonBorderActive: '#38bdf8',
+    background: '#09070a',
+    backgroundAccent: '#1c1210',
+    frameBorder: '#433128',
+    grid: 'rgba(255, 138, 61, 0.045)',
+    panelBg: 'rgba(21, 20, 24, 0.94)',
+    panelBorder: '#474247',
+    overlay: 'rgba(6, 4, 5, 0.78)',
+    textPrimary: '#f5ece1',
+    textSecondary: '#b9aea4',
+    textMuted: '#7d736b',
+    accent: '#ff7a22',
+    accentHover: '#ffbe66',
+    accentCore: '#fff1c9',
+    accentDeep: '#b82908',
+    accentSoft: 'rgba(255, 122, 34, 0.18)',
+    steelLight: '#4e525b',
+    steelMid: '#26282f',
+    steelDark: '#121317',
+    steelEdge: '#6d727d',
+    buttonBg: '#1c1d22',
+    buttonBgHover: '#2b221e',
+    buttonBgPressed: '#151110',
+    buttonBorder: '#484c56',
+    buttonBorderActive: '#ff8a2b',
+    hazardAmber: '#d97706',
+    hazardDark: '#141110',
     success: '#34d399',
     danger: '#f87171',
   }),
@@ -401,8 +412,97 @@ class InputSystem {
 }
 
 /**
- * Reusable 2D rendering system with layered UI and geometry primitives
- * drawn in logical virtual coordinates.
+ * Reusable atmospheric particle system for rising molten embers and furnace smoke.
+ */
+class EmberSystem {
+  constructor(width, height, { emberCount = 62, smokeCount = 14 } = {}) {
+    this.width = width;
+    this.height = height;
+    this.embers = [];
+    this.smoke = [];
+    this.seed = 1337;
+
+    for (let i = 0; i < emberCount; i += 1) {
+      this.embers.push(this.createEmber(true));
+    }
+    for (let i = 0; i < smokeCount; i += 1) {
+      this.smoke.push(this.createSmoke(true));
+    }
+  }
+
+  rand() {
+    this.seed = (this.seed * 1664525 + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  createEmber(randomY = false) {
+    const foreground = this.rand() > 0.72;
+    return {
+      x: this.rand() * this.width,
+      y: randomY ? this.rand() * this.height : this.height + 12 + this.rand() * 50,
+      vx: (this.rand() - 0.5) * (foreground ? 28 : 16),
+      vy: -(foreground ? 68 + this.rand() * 88 : 28 + this.rand() * 52),
+      size: foreground ? 2.4 + this.rand() * 2.8 : 1.1 + this.rand() * 2.0,
+      life: randomY ? this.rand() : 0,
+      maxLife: 2.2 + this.rand() * 3.8,
+      phase: this.rand() * Math.PI * 2,
+      swayAmp: 12 + this.rand() * 26,
+      swayFreq: 0.9 + this.rand() * 1.8,
+      foreground,
+    };
+  }
+
+  createSmoke(randomY = false) {
+    return {
+      x: this.rand() * this.width,
+      y: randomY ? this.rand() * this.height : this.height + 90 + this.rand() * 90,
+      vy: -(12 + this.rand() * 18),
+      vx: (this.rand() - 0.5) * 14,
+      radius: 75 + this.rand() * 115,
+      alpha: 0.04 + this.rand() * 0.055,
+      phase: this.rand() * Math.PI * 2,
+    };
+  }
+
+  resetEmber(e) {
+    const fresh = this.createEmber(false);
+    Object.assign(e, fresh);
+  }
+
+  resetSmoke(s) {
+    const fresh = this.createSmoke(false);
+    Object.assign(s, fresh);
+  }
+
+  update(dt, time = 0) {
+    for (let i = 0; i < this.embers.length; i += 1) {
+      const e = this.embers[i];
+      e.life += dt;
+      e.x += (e.vx + Math.sin(time * e.swayFreq + e.phase) * e.swayAmp) * dt;
+      e.y += e.vy * dt;
+
+      if (e.x < -20) e.x = this.width + 20;
+      if (e.x > this.width + 20) e.x = -20;
+
+      if (e.y < -20 || e.life >= e.maxLife) {
+        this.resetEmber(e);
+      }
+    }
+
+    for (let i = 0; i < this.smoke.length; i += 1) {
+      const s = this.smoke[i];
+      s.x += (s.vx + Math.sin(time * 0.3 + s.phase) * 8) * dt;
+      s.y += s.vy * dt;
+      if (s.y < -s.radius - 40) {
+        this.resetSmoke(s);
+      }
+    }
+  }
+}
+
+/**
+ * Reusable 2D rendering system with layered volcanic-industrial metallic UI
+ * primitives drawn in logical virtual coordinates.
  */
 class Renderer {
   constructor(canvas, viewport, config = CONFIG) {
@@ -415,6 +515,35 @@ class Renderer {
     this.ctx = context;
     this.viewport = viewport;
     this.config = config;
+    this.industrialSkyline = this.buildSkylineData();
+    this.lavaFissures = this.buildLavaFissures();
+  }
+
+  buildSkylineData() {
+    return [
+      { x: 0, w: 92, h: 250, stack: true, stackX: 24, stackW: 24, stackH: 96, win: true },
+      { x: 88, w: 120, h: 170, stack: false, win: true },
+      { x: 196, w: 74, h: 290, stack: true, stackX: 22, stackW: 20, stackH: 74, win: false },
+      { x: 266, w: 110, h: 138, stack: false, win: true },
+      { x: 904, w: 108, h: 145, stack: false, win: true },
+      { x: 1006, w: 78, h: 278, stack: true, stackX: 28, stackW: 22, stackH: 82, win: true },
+      { x: 1078, w: 110, h: 185, stack: false, win: true },
+      { x: 1180, w: 104, h: 262, stack: true, stackX: 48, stackW: 26, stackH: 92, win: true },
+    ];
+  }
+
+  buildLavaFissures() {
+    return [
+      [
+        [30, 682], [118, 668], [202, 690], [295, 672], [380, 694],
+      ],
+      [
+        [435, 698], [520, 676], [640, 692], [755, 674], [860, 700],
+      ],
+      [
+        [910, 684], [1005, 664], [1096, 688], [1185, 668], [1262, 686],
+      ],
+    ];
   }
 
   beginFrame() {
@@ -431,28 +560,254 @@ class Renderer {
     // Reserved for post-frame hooks if needed.
   }
 
-  drawBackground(time = 0) {
+  drawSmokeLayer(smokeList = []) {
+    const ctx = this.ctx;
+    ctx.save();
+    for (let i = 0; i < smokeList.length; i += 1) {
+      const s = smokeList[i];
+      const grad = ctx.createRadialGradient(s.x, s.y, 4, s.x, s.y, s.radius);
+      grad.addColorStop(0, `rgba(28, 18, 16, ${s.alpha})`);
+      grad.addColorStop(0.55, `rgba(14, 10, 10, ${s.alpha * 0.55})`);
+      grad.addColorStop(1, 'rgba(8, 6, 8, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawEmbers(emberList = [], time = 0, foregroundOnly = false) {
+    const ctx = this.ctx;
+    ctx.save();
+    for (let i = 0; i < emberList.length; i += 1) {
+      const e = emberList[i];
+      if (foregroundOnly && !e.foreground) continue;
+      if (!foregroundOnly && e.foreground) continue;
+
+      const lifeRatio = e.life / e.maxLife;
+      const fadeIn = Math.min(1, lifeRatio * 6);
+      const fadeOut = Math.max(0, 1 - Math.max(0, lifeRatio - 0.55) / 0.45);
+      const flicker = 0.7 + 0.3 * Math.sin(time * 11 + e.phase);
+      const alpha = fadeIn * fadeOut * flicker;
+      if (alpha <= 0.02) continue;
+
+      const haloRadius = e.size * (foregroundOnly ? 4.8 : 3.6);
+      const halo = ctx.createRadialGradient(e.x, e.y, 0.2, e.x, e.y, haloRadius);
+      halo.addColorStop(0, `rgba(255, 224, 148, ${alpha * 0.92})`);
+      halo.addColorStop(0.32, `rgba(255, 114, 28, ${alpha * 0.55})`);
+      halo.addColorStop(1, 'rgba(184, 41, 8, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, haloRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 245, 214, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.size * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawIndustrialBackdrop(time = 0, parallaxX = 0, parallaxY = 0) {
     const { virtualWidth, virtualHeight, colors } = this.config;
     const ctx = this.ctx;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 1.6);
 
-    const grad = ctx.createRadialGradient(
+    ctx.save();
+    ctx.translate(parallaxX * 0.45, parallaxY * 0.35);
+
+    // Distant volcanic ridge silhouette
+    ctx.fillStyle = '#120b0d';
+    ctx.beginPath();
+    ctx.moveTo(-40, virtualHeight);
+    ctx.lineTo(-40, 505);
+    ctx.lineTo(130, 448);
+    ctx.lineTo(295, 518);
+    ctx.lineTo(445, 430);
+    ctx.lineTo(640, 388);
+    ctx.lineTo(835, 435);
+    ctx.lineTo(975, 512);
+    ctx.lineTo(1145, 442);
+    ctx.lineTo(virtualWidth + 40, 496);
+    ctx.lineTo(virtualWidth + 40, virtualHeight);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft caldera rim glow behind central ridge
+    const caldera = ctx.createRadialGradient(
       virtualWidth / 2,
-      virtualHeight * 0.38,
-      80,
+      440,
+      16,
       virtualWidth / 2,
-      virtualHeight / 2,
-      virtualWidth * 0.65
+      465,
+      360
     );
-    grad.addColorStop(0, colors.backgroundAccent);
-    grad.addColorStop(1, colors.background);
-    ctx.fillStyle = grad;
+    caldera.addColorStop(0, `rgba(255, 118, 34, ${0.2 + pulse * 0.08})`);
+    caldera.addColorStop(0.45, `rgba(184, 41, 8, ${0.1 + pulse * 0.04})`);
+    caldera.addColorStop(1, 'rgba(18, 10, 10, 0)');
+    ctx.fillStyle = caldera;
+    ctx.fillRect(160, 140, virtualWidth - 320, 460);
+
+    // Subtle overhead steel gantry crane truss
+    ctx.strokeStyle = 'rgba(42, 34, 34, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-30, 118);
+    ctx.lineTo(virtualWidth + 30, 118);
+    ctx.moveTo(-30, 142);
+    ctx.lineTo(virtualWidth + 30, 142);
+    for (let x = -20; x < virtualWidth + 40; x += 48) {
+      ctx.moveTo(x, 118);
+      ctx.lineTo(x + 24, 142);
+      ctx.lineTo(x + 48, 118);
+    }
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Foreground industrial foundry skyline
+    ctx.save();
+    ctx.translate(parallaxX, parallaxY * 0.65);
+
+    const floorY = virtualHeight - 54;
+    for (let i = 0; i < this.industrialSkyline.length; i += 1) {
+      const b = this.industrialSkyline[i];
+      const topY = floorY - b.h;
+      const bGrad = ctx.createLinearGradient(b.x, topY, b.x, floorY);
+      bGrad.addColorStop(0, '#161417');
+      bGrad.addColorStop(1, '#0b090a');
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(b.x, topY, b.w, b.h + 60);
+
+      // Subtle rim light from molten horizon
+      ctx.strokeStyle = `rgba(255, 112, 36, ${0.12 + pulse * 0.05})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(b.x, topY);
+      ctx.lineTo(b.x + b.w, topY);
+      ctx.stroke();
+
+      if (b.stack) {
+        const sx = b.x + b.stackX;
+        ctx.fillStyle = '#120f12';
+        ctx.fillRect(sx, topY - b.stackH, b.stackW, b.stackH);
+        // Glowing stack lip
+        ctx.fillStyle = `rgba(255, 108, 28, ${0.28 + pulse * 0.2})`;
+        ctx.fillRect(sx - 2, topY - b.stackH, b.stackW + 4, 4);
+      }
+
+      if (b.win) {
+        const winGlow = 0.25 + 0.14 * Math.sin(time * 2.1 + i * 1.4);
+        ctx.fillStyle = `rgba(255, 130, 42, ${winGlow})`;
+        for (let wy = topY + 26; wy < floorY - 30; wy += 32) {
+          ctx.fillRect(b.x + 14, wy, 14, 10);
+          if (b.w > 86) {
+            ctx.fillRect(b.x + b.w - 28, wy, 14, 10);
+          }
+        }
+      }
+    }
+
+    // Molten lava horizon floor
+    const magmaGrad = ctx.createLinearGradient(0, floorY - 12, 0, virtualHeight);
+    magmaGrad.addColorStop(0, '#100c0d');
+    magmaGrad.addColorStop(0.45, '#1d100c');
+    magmaGrad.addColorStop(0.82, `rgba(176, 46, 12, ${0.58 + pulse * 0.14})`);
+    magmaGrad.addColorStop(1, `rgba(255, 124, 28, ${0.72 + pulse * 0.16})`);
+    ctx.fillStyle = magmaGrad;
+    ctx.fillRect(-40, floorY - 12, virtualWidth + 80, virtualHeight - floorY + 28);
+
+    // Glowing basalt lava fissures
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < this.lavaFissures.length; i += 1) {
+      const pts = this.lavaFissures[i];
+      const fPulse = 0.55 + 0.45 * Math.sin(time * 2.3 + i * 2.1);
+
+      ctx.save();
+      ctx.shadowColor = colors.accent;
+      ctx.shadowBlur = 14 + fPulse * 10;
+      ctx.strokeStyle = `rgba(255, 118, 30, ${0.42 + fPulse * 0.35})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < pts.length; j += 1) {
+        ctx.lineTo(pts[j][0], pts[j][1]);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 232, 168, ${0.45 + fPulse * 0.35})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawFrameBezel(time = 0) {
+    const { virtualWidth, virtualHeight, colors } = this.config;
+    const ctx = this.ctx;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
+
+    // Subtle dark outer metal border
+    ctx.save();
+    ctx.strokeStyle = '#332b29';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, virtualWidth - 6, virtualHeight - 6);
+
+    ctx.strokeStyle = `rgba(255, 122, 34, ${0.22 + pulse * 0.14})`;
+    ctx.lineWidth = 1.25;
+    ctx.strokeRect(7, 7, virtualWidth - 14, virtualHeight - 14);
+
+    // Diagonal hazard corner strips
+    this.drawHazardStripeBar(18, 12, 92, 7, 10);
+    this.drawHazardStripeBar(virtualWidth - 110, 12, 92, 7, 10);
+    this.drawHazardStripeBar(18, virtualHeight - 19, 92, 7, 10);
+    this.drawHazardStripeBar(virtualWidth - 110, virtualHeight - 19, 92, 7, 10);
+
+    // Corner rivets
+    this.drawRivets(
+      [
+        [14, 14],
+        [virtualWidth - 14, 14],
+        [14, virtualHeight - 14],
+        [virtualWidth - 14, virtualHeight - 14],
+      ],
+      3.5
+    );
+    ctx.restore();
+  }
+
+  drawBackground(time = 0, parallaxX = 0, parallaxY = 0) {
+    const { virtualWidth, virtualHeight, colors } = this.config;
+    const ctx = this.ctx;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 1.4);
+
+    // Base volcanic obsidian gradient
+    const sky = ctx.createRadialGradient(
+      virtualWidth / 2 + parallaxX * 0.4,
+      virtualHeight * 0.96 + parallaxY * 0.25,
+      60,
+      virtualWidth / 2,
+      virtualHeight * 0.46,
+      virtualWidth * 0.78
+    );
+    sky.addColorStop(0, `rgba(214, 68, 14, ${0.34 + pulse * 0.1})`);
+    sky.addColorStop(0.28, '#241310');
+    sky.addColorStop(0.62, '#100c0f');
+    sky.addColorStop(1, colors.background);
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, virtualWidth, virtualHeight);
 
+    // Subtle industrial Blueprint/forge grid
+    ctx.save();
     ctx.strokeStyle = colors.grid;
     ctx.lineWidth = 1;
     const step = 64;
-    const offset = (time * 8) % step;
-
+    const offset = (time * 6) % step;
     ctx.beginPath();
     for (let x = offset; x < virtualWidth; x += step) {
       ctx.moveTo(x, 0);
@@ -463,16 +818,32 @@ class Renderer {
       ctx.lineTo(virtualWidth, y);
     }
     ctx.stroke();
+    ctx.restore();
 
-    ctx.strokeStyle = colors.frameBorder;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(1, 1, virtualWidth - 2, virtualHeight - 2);
+    this.drawIndustrialBackdrop(time, parallaxX, parallaxY);
+    this.drawFrameBezel(time);
   }
 
   drawOverlay(color = this.config.colors.overlay) {
     const { virtualWidth, virtualHeight } = this.config;
     this.ctx.fillStyle = color;
     this.ctx.fillRect(0, 0, virtualWidth, virtualHeight);
+  }
+
+  buildChamferedRectPath(x, y, width, height, cut = 12) {
+    const ctx = this.ctx;
+    const c = Math.max(0, Math.min(cut, width / 2, height / 2));
+
+    ctx.beginPath();
+    ctx.moveTo(x + c, y);
+    ctx.lineTo(x + width - c, y);
+    ctx.lineTo(x + width, y + c);
+    ctx.lineTo(x + width, y + height - c);
+    ctx.lineTo(x + width - c, y + height);
+    ctx.lineTo(x + c, y + height);
+    ctx.lineTo(x, y + height - c);
+    ctx.lineTo(x, y + c);
+    ctx.closePath();
   }
 
   buildRoundedRectPath(x, y, width, height, radius = 10) {
@@ -509,20 +880,161 @@ class Renderer {
     ctx.restore();
   }
 
-  drawPanel(x, y, width, height, options = {}) {
+  drawRivets(points, radius = 3) {
+    const ctx = this.ctx;
+    ctx.save();
+    for (let i = 0; i < points.length; i += 1) {
+      const [rx, ry] = points[i];
+      // Socket shadow
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath();
+      ctx.arc(rx, ry, radius + 1.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Metallic cap gradient
+      const rg = ctx.createRadialGradient(
+        rx - radius * 0.35,
+        ry - radius * 0.35,
+        0.3,
+        rx,
+        ry,
+        radius
+      );
+      rg.addColorStop(0, '#9ba2ad');
+      rg.addColorStop(0.55, '#474c54');
+      rg.addColorStop(1, '#1d1f24');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(rx, ry, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawHazardStripeBar(x, y, width, height, stripeWidth = 10) {
     const { colors } = this.config;
-    this.drawRoundedRect(x, y, width, height, options.radius ?? 16, {
-      fill: options.fill ?? colors.panelBg,
-      stroke: options.stroke ?? colors.panelBorder,
-      lineWidth: options.lineWidth ?? 1.5,
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+
+    ctx.fillStyle = colors.hazardDark;
+    ctx.fillRect(x, y, width, height);
+
+    ctx.fillStyle = 'rgba(217, 119, 6, 0.72)';
+    for (let sx = x - height; sx < x + width + height; sx += stripeWidth * 2) {
+      ctx.beginPath();
+      ctx.moveTo(sx, y + height);
+      ctx.lineTo(sx + stripeWidth, y + height);
+      ctx.lineTo(sx + stripeWidth + height, y);
+      ctx.lineTo(sx + height, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawMetallicPlate(x, y, width, height, options = {}) {
+    const { colors } = this.config;
+    const ctx = this.ctx;
+    const cut = options.cut ?? 16;
+
+    ctx.save();
+
+    if (options.glowColor) {
+      ctx.shadowColor = options.glowColor;
+      ctx.shadowBlur = options.glowBlur ?? 24;
+    }
+
+    // Outer metallic drop shadow plate
+    this.buildChamferedRectPath(x, y, width, height, cut);
+    const bodyGrad = ctx.createLinearGradient(x, y, x, y + height);
+    bodyGrad.addColorStop(0, options.topColor ?? 'rgba(42, 44, 51, 0.96)');
+    bodyGrad.addColorStop(0.18, options.midColor ?? 'rgba(26, 27, 32, 0.96)');
+    bodyGrad.addColorStop(0.84, options.lowColor ?? 'rgba(18, 19, 23, 0.97)');
+    bodyGrad.addColorStop(1, options.bottomColor ?? 'rgba(12, 11, 13, 0.98)');
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
+
+    // Reset shadow for crisp internal details
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
+
+    // Clip to plate for brushed-steel texture streaks and top specular sheen
+    ctx.save();
+    this.buildChamferedRectPath(x, y, width, height, cut);
+    ctx.clip();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+    for (let sy = y + 6; sy < y + height; sy += 6) {
+      ctx.fillRect(x, sy, width, 1);
+    }
+
+    // Top metallic sheen
+    const sheen = ctx.createLinearGradient(x, y, x, y + 28);
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0.09)');
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(x, y, width, 28);
+
+    // Subtle warm magma reflection along bottom edge
+    const heat = ctx.createLinearGradient(x, y + height - 36, x, y + height);
+    heat.addColorStop(0, 'rgba(255, 102, 24, 0)');
+    heat.addColorStop(1, options.bottomHeat ?? 'rgba(255, 102, 24, 0.14)');
+    ctx.fillStyle = heat;
+    ctx.fillRect(x, y + height - 36, width, 36);
+
+    ctx.restore();
+
+    // Outer steel bevel stroke
+    this.buildChamferedRectPath(x, y, width, height, cut);
+    ctx.strokeStyle = options.stroke ?? colors.steelEdge;
+    ctx.lineWidth = options.lineWidth ?? 1.8;
+    ctx.stroke();
+
+    // Inner engraved bevel line
+    this.buildChamferedRectPath(x + 4, y + 4, width - 8, height - 8, Math.max(2, cut - 3));
+    ctx.strokeStyle = options.innerStroke ?? 'rgba(255, 138, 61, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    if (options.rivets !== false) {
+      const inset = Math.max(12, cut * 0.88);
+      this.drawRivets(
+        [
+          [x + inset, y + inset],
+          [x + width - inset, y + inset],
+          [x + inset, y + height - inset],
+          [x + width - inset, y + height - inset],
+        ],
+        options.rivetRadius ?? 3.4
+      );
+    }
+
+    ctx.restore();
+  }
+
+  drawPanel(x, y, width, height, options = {}) {
+    this.drawMetallicPlate(x, y, width, height, {
+      cut: options.cut ?? 18,
+      stroke: options.stroke ?? '#625a58',
+      innerStroke: 'rgba(255, 122, 34, 0.22)',
+      glowColor: 'rgba(0, 0, 0, 0.65)',
+      glowBlur: 28,
+      rivets: options.rivets !== false,
     });
   }
 
-  drawDivider(x, y, width, color = this.config.colors.panelBorder) {
+  drawDivider(x, y, width, color = 'rgba(255, 122, 34, 0.35)') {
     const ctx = this.ctx;
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1;
+    const grad = ctx.createLinearGradient(x, y, x + width, y);
+    grad.addColorStop(0, 'rgba(255, 122, 34, 0)');
+    grad.addColorStop(0.5, color);
+    grad.addColorStop(1, 'rgba(255, 122, 34, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + width, y);
@@ -546,59 +1058,238 @@ class Renderer {
     ctx.restore();
   }
 
+  drawGlowingText(text, x, y, options = {}) {
+    const { colors, fonts } = this.config;
+    const ctx = this.ctx;
+    const weight = options.weight ?? '800';
+    const size = options.size ?? 48;
+    const family = options.mono ? fonts.mono : (options.family ?? fonts.sans);
+
+    ctx.save();
+    ctx.font = `${weight} ${size}px ${family}`;
+    ctx.textAlign = options.align ?? 'center';
+    ctx.textBaseline = options.baseline ?? 'middle';
+
+    // Deep drop shadow for forged depth
+    if (options.dropShadow !== false) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+      ctx.fillText(text, x, y + (options.shadowOffsetY ?? 4));
+    }
+
+    // Outer molten glow pass
+    ctx.shadowColor = options.glowColor ?? colors.accent;
+    ctx.shadowBlur = options.glowBlur ?? 22;
+
+    if (options.metallic !== false) {
+      const grad = ctx.createLinearGradient(x, y - size * 0.52, x, y + size * 0.52);
+      grad.addColorStop(0, options.topColor ?? '#fff7e6');
+      grad.addColorStop(0.42, options.midColor ?? '#d9cfc5');
+      grad.addColorStop(0.75, options.lowColor ?? '#9e8c7f');
+      grad.addColorStop(1, options.bottomColor ?? '#ff9138');
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = options.color ?? colors.textPrimary;
+    }
+    ctx.fillText(text, x, y);
+
+    if (options.strokeColor) {
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = options.strokeColor;
+      ctx.lineWidth = options.strokeWidth ?? 1.5;
+      ctx.strokeText(text, x, y);
+    }
+
+    ctx.restore();
+  }
+
   drawProgressBar(x, y, width, height, progress, options = {}) {
     const { colors } = this.config;
+    const ctx = this.ctx;
     const clamped = Math.max(0, Math.min(1, progress));
-    const radius = options.radius ?? height / 2;
+    const cut = options.cut ?? Math.min(6, height / 2);
 
-    this.drawRoundedRect(x, y, width, height, radius, {
-      fill: options.trackColor ?? 'rgba(15, 23, 42, 0.9)',
-      stroke: options.borderColor ?? colors.panelBorder,
-      lineWidth: 1,
-    });
+    ctx.save();
+    this.buildChamferedRectPath(x, y, width, height, cut);
+    ctx.fillStyle = options.trackColor ?? '#0d0a0c';
+    ctx.fill();
+    ctx.strokeStyle = options.borderColor ?? '#524947';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
 
     if (clamped > 0) {
-      const innerWidth = Math.max(height, (width - 4) * clamped);
-      this.drawRoundedRect(x + 2, y + 2, Math.min(innerWidth, width - 4), height - 4, Math.max(0, radius - 2), {
-        fill: options.fillColor ?? colors.accent,
-      });
+      const innerW = Math.max(cut * 2, (width - 4) * clamped);
+      const fillW = Math.min(innerW, width - 4);
+      const fillGrad = ctx.createLinearGradient(x + 2, y, x + 2 + fillW, y);
+      fillGrad.addColorStop(0, colors.accentDeep);
+      fillGrad.addColorStop(0.7, colors.accent);
+      fillGrad.addColorStop(1, colors.accentCore);
+
+      ctx.shadowColor = colors.accent;
+      ctx.shadowBlur = 14;
+      this.buildChamferedRectPath(x + 2, y + 2, fillW, height - 4, Math.max(1, cut - 2));
+      ctx.fillStyle = options.fillColor ?? fillGrad;
+      ctx.fill();
     }
+    ctx.restore();
   }
 
   drawButton(button, interaction = {}) {
     const { colors } = this.config;
-    const { selected = false, hovered = false, pressed = false } = interaction;
+    const ctx = this.ctx;
+    const { selected = false, hovered = false, pressed = false, time = 0 } = interaction;
     const active = selected || hovered;
+    const isPrimary = button.variant === 'primary';
+    const cut = button.cut ?? 12;
+    const pressOffset = pressed ? 2 : 0;
+    const bx = button.x;
+    const by = button.y + pressOffset;
+    const bw = button.w;
+    const bh = button.h;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
 
-    let fill = colors.buttonBg;
-    if (pressed) {
-      fill = colors.buttonBgPressed;
-    } else if (active) {
-      fill = colors.buttonBgHover;
+    ctx.save();
+
+    // Outer molten glow bloom when active or primary idle
+    if (active) {
+      ctx.shadowColor = pressed ? colors.accentCore : colors.accent;
+      ctx.shadowBlur = pressed ? 16 : (22 + pulse * 14);
+    } else if (isPrimary) {
+      ctx.shadowColor = 'rgba(255, 110, 24, 0.55)';
+      ctx.shadowBlur = 10 + pulse * 6;
     }
 
-    const stroke = active ? colors.buttonBorderActive : colors.buttonBorder;
-    const lineWidth = active ? 2 : 1.5;
+    // Main chamfered forged-metal button body
+    this.buildChamferedRectPath(bx, by, bw, bh, cut);
+    const bodyGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
+    if (pressed) {
+      bodyGrad.addColorStop(0, '#1e130e');
+      bodyGrad.addColorStop(1, '#3a1b0c');
+    } else if (active) {
+      bodyGrad.addColorStop(0, isPrimary ? '#5c2c14' : '#3d2c24');
+      bodyGrad.addColorStop(0.5, isPrimary ? '#3b1c0e' : '#261e1b');
+      bodyGrad.addColorStop(1, '#1a110d');
+    } else if (isPrimary) {
+      bodyGrad.addColorStop(0, '#3a241b');
+      bodyGrad.addColorStop(0.52, '#251915');
+      bodyGrad.addColorStop(1, '#161110');
+    } else {
+      bodyGrad.addColorStop(0, '#34363e');
+      bodyGrad.addColorStop(0.5, '#202127');
+      bodyGrad.addColorStop(1, '#141519');
+    }
+    ctx.fillStyle = bodyGrad;
+    ctx.fill();
 
-    this.drawRoundedRect(button.x, button.y, button.w, button.h, button.radius ?? 10, {
-      fill,
-      stroke,
-      lineWidth,
-    });
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
 
+    // Clipped internal sheen & animated diagonal specular sweep
+    ctx.save();
+    this.buildChamferedRectPath(bx, by, bw, bh, cut);
+    ctx.clip();
+
+    // Subtle metallic top highlight
+    const topSheen = ctx.createLinearGradient(bx, by, bx, by + bh * 0.45);
+    topSheen.addColorStop(0, active ? 'rgba(255, 224, 178, 0.22)' : 'rgba(255, 255, 255, 0.08)');
+    topSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = topSheen;
+    ctx.fillRect(bx, by, bw, bh * 0.45);
+
+    // Animated diagonal light sweep on active button
+    if (active && !pressed) {
+      const sweepPos = ((time * 0.85) % 1.8) - 0.4;
+      const sx = bx + sweepPos * bw;
+      const sweepGrad = ctx.createLinearGradient(sx - 44, by, sx + 44, by + bh);
+      sweepGrad.addColorStop(0, 'rgba(255, 232, 180, 0)');
+      sweepGrad.addColorStop(0.5, 'rgba(255, 210, 130, 0.2)');
+      sweepGrad.addColorStop(1, 'rgba(255, 232, 180, 0)');
+      ctx.fillStyle = sweepGrad;
+      ctx.fillRect(sx - 60, by, 120, bh);
+    }
+
+    // Bottom molten seam highlight
+    if (active || isPrimary) {
+      const seam = ctx.createLinearGradient(bx, by + bh - 4, bx + bw, by + bh - 4);
+      seam.addColorStop(0, 'rgba(255, 110, 24, 0)');
+      seam.addColorStop(0.5, active ? `rgba(255, 186, 82, ${0.65 + pulse * 0.3})` : 'rgba(255, 122, 34, 0.4)');
+      seam.addColorStop(1, 'rgba(255, 110, 24, 0)');
+      ctx.fillStyle = seam;
+      ctx.fillRect(bx, by + bh - 3, bw, 3);
+    }
+
+    ctx.restore();
+
+    // Heated steel border stroke
+    this.buildChamferedRectPath(bx, by, bw, bh, cut);
+    if (active) {
+      const borderGrad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+      borderGrad.addColorStop(0, colors.accentCore);
+      borderGrad.addColorStop(0.5, colors.accent);
+      borderGrad.addColorStop(1, colors.accentHover);
+      ctx.strokeStyle = borderGrad;
+      ctx.lineWidth = 2.2;
+    } else if (isPrimary) {
+      ctx.strokeStyle = '#9a4f24';
+      ctx.lineWidth = 1.8;
+    } else {
+      ctx.strokeStyle = colors.buttonBorder;
+      ctx.lineWidth = 1.5;
+    }
+    ctx.stroke();
+
+    // Side rivets for authentic forged-plate detail
+    this.drawRivets(
+      [
+        [bx + 14, by + bh / 2],
+        [bx + bw - 14, by + bh / 2],
+      ],
+      2.2
+    );
+
+    // Twin glowing chevron brackets on active buttons
     if (active && button.showAccentBar !== false) {
-      this.drawRoundedRect(button.x + 6, button.y + 10, 4, button.h - 20, 2, {
-        fill: colors.accent,
+      const inset = 24 + (pressed ? 2 : 0);
+      ctx.save();
+      ctx.shadowColor = colors.accent;
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = colors.accentCore;
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(bx + inset, by + bh / 2 - 7);
+      ctx.lineTo(bx + inset + 6, by + bh / 2);
+      ctx.lineTo(bx + inset, by + bh / 2 + 7);
+      ctx.moveTo(bx + bw - inset, by + bh / 2 - 7);
+      ctx.lineTo(bx + bw - inset - 6, by + bh / 2);
+      ctx.lineTo(bx + bw - inset, by + bh / 2 + 7);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Button label with subtle ember glow when active
+    if (active) {
+      this.drawGlowingText(button.label, bx + bw / 2, by + bh / 2, {
+        size: button.fontSize ?? 19,
+        weight: '700',
+        metallic: false,
+        color: colors.accentCore,
+        glowColor: colors.accent,
+        glowBlur: 12 + pulse * 6,
+        shadowOffsetY: 2,
+      });
+    } else {
+      this.drawText(button.label, bx + bw / 2, by + bh / 2, {
+        size: button.fontSize ?? 18,
+        weight: isPrimary ? '700' : '600',
+        color: isPrimary ? '#f6d8b8' : colors.textSecondary,
+        align: 'center',
+        baseline: 'middle',
       });
     }
 
-    this.drawText(button.label, button.x + button.w / 2, button.y + button.h / 2, {
-      size: button.fontSize ?? 18,
-      weight: '600',
-      color: active ? colors.textPrimary : colors.textSecondary,
-      align: 'center',
-      baseline: 'middle',
-    });
+    ctx.restore();
   }
 
   hitTestRect(rect, x, y) {
@@ -612,10 +1303,10 @@ class Renderer {
       `STATE: ${activeStateName.toUpperCase()} | FPS: ${state.fps.toFixed(0)} | ` +
       `VP: ${Math.round(this.viewport.cssWidth)}×${Math.round(this.viewport.cssHeight)} | ` +
       `DPR: ${this.viewport.dpr.toFixed(2)}`;
-    this.drawText(line, 18, this.config.virtualHeight - 28, {
-      size: 12,
+    this.drawText(line, 24, this.config.virtualHeight - 38, {
+      size: 11,
       mono: true,
-      color: colors.textMuted,
+      color: 'rgba(185, 174, 164, 0.45)',
       align: 'left',
       baseline: 'top',
     });
@@ -698,13 +1389,14 @@ class UIButtonGroup {
     return { hasHover: this.hoveredId !== null, triggered };
   }
 
-  render(renderer) {
+  render(renderer, time = 0) {
     for (let i = 0; i < this.buttons.length; i += 1) {
       const btn = this.buttons[i];
       renderer.drawButton(btn, {
         selected: this.keyboardNav && i === this.selectedIndex,
         hovered: btn.id === this.hoveredId,
         pressed: btn.id === this.pressedId,
+        time,
       });
     }
   }
@@ -883,54 +1575,93 @@ class LoadingState extends BaseState {
 }
 
 /**
- * Main menu state with Play, Instructions, and Credits navigation.
+ * Premium volcanic-industrial main menu with metallic UI, glowing buttons,
+ * rising embers, subtle parallax, and developer attribution.
  */
 class MenuState extends BaseState {
   constructor() {
     super(STATES.MENU);
     this.buttonGroup = null;
+    this.embers = null;
+    this.enterProgress = 0;
+    this.parallaxX = 0;
+    this.parallaxY = 0;
   }
 
   onEnter(game) {
     const { virtualWidth, virtualHeight } = game.config;
-    const btnW = 280;
-    const btnH = 52;
+    const btnW = 336;
+    const btnH = 56;
     const btnX = virtualWidth / 2 - btnW / 2;
-    const startY = virtualHeight / 2 - 20;
+    const startY = virtualHeight / 2 - 42;
     const gap = 16;
+
+    this.enterProgress = 0;
+    this.parallaxX = 0;
+    this.parallaxY = 0;
+    this.embers = new EmberSystem(virtualWidth, virtualHeight, {
+      emberCount: 64,
+      smokeCount: 14,
+    });
 
     this.buttonGroup = new UIButtonGroup([
       {
         id: 'play',
-        label: 'Play',
+        label: 'PLAY',
+        variant: 'primary',
         x: btnX,
         y: startY,
         w: btnW,
         h: btnH,
+        cut: 13,
+        fontSize: 20,
         onClick: () => game.stateManager.goTo(STATES.PLAYING, { restart: true }),
       },
       {
         id: 'instructions',
-        label: 'Instructions',
+        label: 'INSTRUCTIONS',
         x: btnX,
         y: startY + (btnH + gap),
         w: btnW,
         h: btnH,
+        cut: 13,
+        fontSize: 17,
         onClick: () => game.stateManager.goTo(STATES.INSTRUCTIONS),
       },
       {
         id: 'credits',
-        label: 'Credits',
+        label: 'CREDITS',
         x: btnX,
         y: startY + (btnH + gap) * 2,
         w: btnW,
         h: btnH,
+        cut: 13,
+        fontSize: 17,
         onClick: () => game.stateManager.goTo(STATES.CREDITS),
       },
     ]);
   }
 
-  update(game) {
+  update(game, dt) {
+    const time = game.state.elapsedTime;
+    this.enterProgress = Math.min(1, this.enterProgress + dt / 0.65);
+
+    if (this.embers) {
+      this.embers.update(dt, time);
+    }
+
+    // Smooth pointer parallax
+    let targetPx = 0;
+    let targetPy = 0;
+    if (game.input.pointer.inside) {
+      const { virtualWidth, virtualHeight } = game.config;
+      targetPx = -((game.input.pointer.x / virtualWidth) - 0.5) * 18;
+      targetPy = -((game.input.pointer.y / virtualHeight) - 0.5) * 10;
+    }
+    const lerp = Math.min(1, dt * 5);
+    this.parallaxX += (targetPx - this.parallaxX) * lerp;
+    this.parallaxY += (targetPy - this.parallaxY) * lerp;
+
     if (!this.buttonGroup) return;
     const { hasHover, triggered } = this.buttonGroup.update(game.input);
     if (!triggered && game.stateManager.current === this) {
@@ -939,37 +1670,202 @@ class MenuState extends BaseState {
   }
 
   render(game, renderer) {
-    const { virtualWidth, virtualHeight, colors } = game.config;
+    const { virtualWidth, virtualHeight, colors, title, subtitle, developer } = game.config;
+    const ctx = renderer.ctx;
+    const t = game.state.elapsedTime;
     const cx = virtualWidth / 2;
+    const ease = 1 - Math.pow(1 - this.enterProgress, 3);
+    const slideOffset = (1 - ease) * 22;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.4);
 
-    renderer.drawBackground(game.state.elapsedTime);
-
-    renderer.drawText('CANVAS GAME', cx, virtualHeight / 2 - 148, {
-      size: 52,
-      weight: '800',
-      color: colors.textPrimary,
-      align: 'center',
-      baseline: 'middle',
-    });
-
-    renderer.drawText('HTML5 Framework • State Machine Ready', cx, virtualHeight / 2 - 96, {
-      size: 16,
-      mono: true,
-      color: colors.accent,
-      align: 'center',
-      baseline: 'middle',
-    });
-
-    if (this.buttonGroup) {
-      this.buttonGroup.render(renderer);
+    // Layered volcanic industrial scene
+    renderer.drawBackground(t, this.parallaxX, this.parallaxY);
+    if (this.embers) {
+      renderer.drawSmokeLayer(this.embers.smoke);
+      renderer.drawEmbers(this.embers.embers, t, false);
     }
 
-    renderer.drawText('Use Arrow Keys / W & S + Enter, or Click to navigate', cx, virtualHeight - 66, {
-      size: 13,
-      color: colors.textMuted,
+    ctx.save();
+    ctx.globalAlpha = ease;
+
+    // Top metallic status tag
+    const badgeW = 246;
+    const badgeH = 28;
+    const badgeY = 82 - slideOffset * 0.4;
+    renderer.drawMetallicPlate(cx - badgeW / 2, badgeY, badgeW, badgeH, {
+      cut: 8,
+      stroke: '#6e4e3a',
+      innerStroke: 'rgba(255, 138, 61, 0.3)',
+      rivets: false,
+      glowColor: 'rgba(255, 110, 24, 0.25)',
+      glowBlur: 12,
+    });
+    // Pulsing forge status LED
+    ctx.save();
+    ctx.shadowColor = colors.accent;
+    ctx.shadowBlur = 8 + pulse * 6;
+    ctx.fillStyle = colors.accentHover;
+    ctx.beginPath();
+    ctx.arc(cx - badgeW / 2 + 20, badgeY + badgeH / 2, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    renderer.drawText('FORGE SYSTEM ONLINE', cx + 8, badgeY + badgeH / 2, {
+      size: 11,
+      weight: '700',
+      mono: true,
+      color: '#f2ccb0',
       align: 'center',
       baseline: 'middle',
     });
+
+    // Forged metallic title lockup
+    const titleY = 170 - slideOffset * 0.55;
+    // Soft ambient magma halo behind title
+    const titleHalo = ctx.createRadialGradient(cx, titleY + 12, 18, cx, titleY + 12, 300);
+    titleHalo.addColorStop(0, `rgba(255, 114, 28, ${0.24 + pulse * 0.1})`);
+    titleHalo.addColorStop(0.55, 'rgba(184, 41, 8, 0.08)');
+    titleHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = titleHalo;
+    ctx.fillRect(cx - 320, titleY - 80, 640, 180);
+
+    renderer.drawGlowingText(title || 'OBSIDIAN', cx, titleY, {
+      size: 82,
+      weight: '900',
+      topColor: '#fff9eb',
+      midColor: '#ded4ca',
+      lowColor: '#9c8b7f',
+      bottomColor: '#ff8a2b',
+      glowColor: colors.accent,
+      glowBlur: 24 + pulse * 14,
+      strokeColor: '#3a2216',
+      strokeWidth: 1.5,
+      shadowOffsetY: 6,
+    });
+
+    // Subtitle with side steel rails
+    const subY = 232 - slideOffset * 0.45;
+    renderer.drawText(subtitle || 'BIMETALLIC • INDUSTRIAL EDITION', cx, subY, {
+      size: 14,
+      weight: '700',
+      mono: true,
+      color: colors.accentHover,
+      align: 'center',
+      baseline: 'middle',
+    });
+
+    // Animated molten energy divider bar under title
+    const lineW = 460;
+    const lineX = cx - lineW / 2;
+    const lineY = 262 - slideOffset * 0.35;
+    renderer.drawDivider(lineX, lineY, lineW, 'rgba(255, 122, 34, 0.55)');
+    // Traveling spark flare along divider
+    const sparkPos = ((t * 0.38) % 1);
+    const sparkX = lineX + sparkPos * lineW;
+    ctx.save();
+    ctx.shadowColor = colors.accent;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = colors.accentCore;
+    ctx.beginPath();
+    ctx.arc(sparkX, lineY, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Metallic Command Console housing the 3 glowing buttons
+    const consoleW = 436;
+    const consoleH = 264;
+    const consoleX = cx - consoleW / 2;
+    const consoleY = virtualHeight / 2 - 72 + slideOffset * 0.65;
+
+    renderer.drawMetallicPlate(consoleX, consoleY, consoleW, consoleH, {
+      cut: 22,
+      stroke: '#6c5a52',
+      innerStroke: 'rgba(255, 130, 42, 0.3)',
+      glowColor: `rgba(255, 96, 20, ${0.22 + pulse * 0.08})`,
+      glowBlur: 34,
+      bottomHeat: 'rgba(255, 102, 24, 0.2)',
+    });
+
+    // Console corner hazard accent bars
+    renderer.drawHazardStripeBar(consoleX + 34, consoleY + 6, 72, 6, 8);
+    renderer.drawHazardStripeBar(consoleX + consoleW - 106, consoleY + 6, 72, 6, 8);
+
+    // Side industrial heat vents on console housing
+    for (let v = 0; v < 5; v += 1) {
+      const vy = consoleY + 90 + v * 18;
+      ctx.fillStyle = 'rgba(10, 9, 11, 0.9)';
+      ctx.fillRect(consoleX + 16, vy, 14, 7);
+      ctx.fillRect(consoleX + consoleW - 30, vy, 14, 7);
+      ctx.fillStyle = `rgba(255, 108, 28, ${0.25 + pulse * 0.22})`;
+      ctx.fillRect(consoleX + 18, vy + 2, 10, 3);
+      ctx.fillRect(consoleX + consoleW - 28, vy + 2, 10, 3);
+    }
+
+    // Offset buttons softly during entrance animation
+    ctx.save();
+    ctx.translate(0, slideOffset * 0.65);
+    if (this.buttonGroup) {
+      this.buttonGroup.render(renderer, t);
+    }
+    ctx.restore();
+
+    // Navigation hint
+    renderer.drawText('W / S  or  ↑ / ↓  to select   •   ENTER / CLICK  to confirm', cx, consoleY + consoleH + 26, {
+      size: 12,
+      mono: true,
+      color: 'rgba(196, 180, 166, 0.62)',
+      align: 'center',
+      baseline: 'middle',
+    });
+
+    // Developer attribution steel plaque
+    const devText = `Developed by ${developer || 'sasivarnan'}`;
+    const devW = 310;
+    const devH = 38;
+    const devX = cx - devW / 2;
+    const devY = virtualHeight - 76;
+
+    renderer.drawMetallicPlate(devX, devY, devW, devH, {
+      cut: 10,
+      stroke: '#70513c',
+      innerStroke: 'rgba(255, 140, 56, 0.28)',
+      rivets: true,
+      rivetRadius: 2.1,
+      glowColor: 'rgba(255, 104, 24, 0.2)',
+      glowBlur: 14,
+    });
+
+    // Flanking molten diamond accents
+    ctx.save();
+    ctx.shadowColor = colors.accent;
+    ctx.shadowBlur = 8 + pulse * 5;
+    ctx.fillStyle = colors.accentHover;
+    const drawDiamond = (dx, dy, r) => {
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - r);
+      ctx.lineTo(dx + r, dy);
+      ctx.lineTo(dx, dy + r);
+      ctx.lineTo(dx - r, dy);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawDiamond(devX + 26, devY + devH / 2, 4);
+    drawDiamond(devX + devW - 26, devY + devH / 2, 4);
+    ctx.restore();
+
+    renderer.drawText(devText, cx, devY + devH / 2, {
+      size: 14,
+      weight: '700',
+      color: '#ffe8c9',
+      align: 'center',
+      baseline: 'middle',
+    });
+
+    ctx.restore();
+
+    // Foreground bright embers drifting across the menu console
+    if (this.embers) {
+      renderer.drawEmbers(this.embers.embers, t, true);
+    }
   }
 }
 
@@ -1062,7 +1958,7 @@ class InstructionsState extends BaseState {
     }
 
     if (this.buttonGroup) {
-      this.buttonGroup.render(renderer);
+      this.buttonGroup.render(renderer, game.state.elapsedTime);
     }
   }
 }
@@ -1075,11 +1971,11 @@ class CreditsState extends BaseState {
     super(STATES.CREDITS);
     this.buttonGroup = null;
     this.entries = [
-      ['Core Architecture', 'Modular HTML5 Canvas Framework'],
-      ['Rendering System', 'DPR-Aware 2D Canvas Primitives'],
+      ['Developed By', 'sasivarnan'],
+      ['Core Architecture', 'Volcanic Industrial Canvas Framework'],
+      ['Rendering System', 'DPR-Aware 2D Metallic & Glow Primitives'],
       ['Input System', 'Keyboard, Action Map & Pointer Manager'],
       ['State Machine', 'Guarded Finite State Transitions'],
-      ['Technology', 'Vanilla HTML5 / CSS3 / ES6+'],
     ];
   }
 
@@ -1156,7 +2052,7 @@ class CreditsState extends BaseState {
     }
 
     if (this.buttonGroup) {
-      this.buttonGroup.render(renderer);
+      this.buttonGroup.render(renderer, game.state.elapsedTime);
     }
   }
 }
@@ -1281,7 +2177,7 @@ class PlayingState extends BaseState {
   render(game, renderer) {
     this.renderScene(game, renderer);
     if (this.buttonGroup) {
-      this.buttonGroup.render(renderer);
+      this.buttonGroup.render(renderer, game.state.elapsedTime);
     }
   }
 }
@@ -1376,7 +2272,7 @@ class PauseState extends BaseState {
     renderer.drawDivider(cx - 120, cy - 68, 240);
 
     if (this.buttonGroup) {
-      this.buttonGroup.render(renderer);
+      this.buttonGroup.render(renderer, game.state.elapsedTime);
     }
   }
 }
